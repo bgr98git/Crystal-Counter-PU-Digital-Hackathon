@@ -1,0 +1,54 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isShopMember(shopId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/shops/$(shopId)/members/$(request.auth.uid));
+    }
+
+    function isShopOwner(shopId) {
+      return isSignedIn() &&
+        get(/databases/$(database)/documents/shops/$(shopId)).data.ownerUid == request.auth.uid;
+    }
+
+    // User profile: strictly private to the signed-in user
+    match /users/{userId} {
+      allow read, update, delete: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Protected username mapping: never readable or writable by clients.
+    // Only accessed via Firebase Admin SDK in a Cloud Function.
+    match /usernames/{username} {
+      allow read, write: if false;
+    }
+
+    // Multi-shop isolation: only members of a shop can access its data
+    match /shops/{shopId} {
+      allow create: if isSignedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow read: if isShopMember(shopId) || resource.data.ownerUid == request.auth.uid;
+      allow update, delete: if isShopOwner(shopId);
+
+      // Shop membership records
+      match /members/{memberId} {
+        allow read: if isShopMember(shopId) || isOwner(memberId);
+        allow create: if isOwner(memberId) && isShopOwner(shopId);
+        allow update, delete: if isShopOwner(shopId);
+      }
+
+      // All shop-scoped subcollections (bills, customers, products, udhar, etc.)
+      match /{subcollection}/{docId} {
+        allow read, write: if isShopMember(shopId);
+      }
+    }
+  }
+}

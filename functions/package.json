@@ -1,0 +1,14 @@
+{
+  "name": "crystal-counter-functions",
+  "description": "Firebase Cloud Functions for Crystal Counter",
+  "type": "module",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^6.0.0"
+  }
+}
